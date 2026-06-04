@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muth — draw a graph, hear its shape</title>
+
+  <meta name="description" content="Type a math formula and Muth traces it on a graph while turning its height into sound — the higher the curve, the higher the note. Functions and parametric curves, right in the browser." />
+  <meta name="theme-color" content="#0d1117" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Muth — draw a graph, hear its shape" />
+  <meta property="og:description" content="A formula becomes a curve and a melody at the same time. Sine waves, spirals, a butterfly — all in the browser." />
+  <meta property="og:image" content="og-image.png" />
+  <meta property="og:url" content="https://1CyanidE1.github.io/muth/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Muth</h1>
+  </header>
+
+  <main>
+    <div class="canvas-wrap">
+      <canvas id="plot" width="900" height="540"></canvas>
+    </div>
+
+    <div class="presets">
+      <span class="presets-label">Examples</span>
+      <button type="button" class="preset" data-mode="function" data-formula="sin(x)">Wave</button>
+      <button type="button" class="preset" data-mode="parametric" data-fx="t*sin(t)" data-fy="t*cos(t)" data-tmin="0" data-tmax="5*pi">Spiral</button>
+      <button type="button" class="preset" data-mode="parametric" data-fx="2cos(t)+cos(2t)" data-fy="2sin(t)-sin(2t)" data-tmin="0" data-tmax="2*pi">Deltoid</button>
+      <button type="button" class="preset" data-mode="parametric" data-fx="24.8(cos(t)+cos(6.2t)/6.2)" data-fy="24.8(sin(t)-sin(6.2t)/6.2)" data-tmin="0" data-tmax="10*pi">Spirograph</button>
+      <button type="button" class="preset" data-mode="parametric" data-fx="sin(t)*(e^(cos(t))-2*cos(4*t)+sin^5(1/12*t))" data-fy="cos(t)*(e^(cos(t))-2*cos(4*t)+sin^5(1/12*t))" data-tmin="0" data-tmax="12*pi">Butterfly</button>
+    </div>
+
+    <form id="controls" autocomplete="off">
+      <div class="mode-row">
+        <div class="segmented">
+          <label class="seg"><input type="radio" name="mode" value="function" checked /><span>y = f(x)</span></label>
+          <label class="seg"><input type="radio" name="mode" value="parametric" /><span>x(t), y(t)</span></label>
+        </div>
+        <button type="button" id="clearBtn" class="ghost-btn">Clear</button>
+      </div>
+
+      <div id="functionInputs" class="input-block">
+        <div class="input-row">
+          <span class="prefix">y =</span>
+          <input id="formula" type="text" placeholder="e.g. sin(x),  x^2 / 5,  3*sin(x) + cos(2*x)" value="sin(x)" />
+        </div>
+      </div>
+
+      <div id="parametricInputs" class="input-block" hidden>
+        <div class="input-row">
+          <span class="prefix">x(t) =</span>
+          <input id="fx" type="text" placeholder="e.g. t*sin(t)" value="t*sin(t)" />
+        </div>
+        <div class="input-row">
+          <span class="prefix">y(t) =</span>
+          <input id="fy" type="text" placeholder="e.g. t*cos(t)" value="t*cos(t)" />
+        </div>
+        <div class="range-row">
+          <label>t from <input id="tMin" type="text" value="0" /></label>
+          <label>to <input id="tMax" type="text" value="5*pi" /></label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="playBtn">▶ Play</button>
+        <button type="button" id="stopBtn" disabled>■ Stop</button>
+      </div>
+
+      <div class="settings">
+        <label>
+          Duration
+          <input id="duration" type="range" min="1" max="12" step="0.5" value="4" />
+          <span id="durationVal">4.0 s</span>
+        </label>
+        <label>
+          Waveform
+          <span class="select-wrap">
+            <select id="waveform">
+              <option value="sine">sine</option>
+              <option value="triangle">triangle</option>
+              <option value="square">square</option>
+              <option value="sawtooth">sawtooth</option>
+            </select>
+          </span>
+        </label>
+        <label class="switch">
+          <input id="quantize" type="checkbox" />
+          <span class="track"><span class="thumb"></span></span>
+          Quantize to notes
+        </label>
+      </div>
+      <p id="message" class="message" role="status"></p>
+    </form>
+
+    <section id="how-it-works">
+      <h2>How it works</h2>
+      <p>
+        Type a formula and the graph draws itself from left to right. While it draws, a tone
+        follows the line. When the curve goes up, the pitch goes up. When it drops, so does
+        the note, and a flat stretch just holds one steady sound.
+      </p>
+      <p>
+        Pitch sits on a log scale, which is how we hear octaves in the first place, so a sine
+        wave comes out as a clean whistle that rises and falls evenly. If you'd rather hear
+        real notes, switch on <em>Quantize to notes</em>. It rounds the pitch to the closest
+        semitone, and the curve starts to play back more like a little melody.
+      </p>
+      <p>
+        There is no backend. The picture lives on a plain <code>&lt;canvas&gt;</code>, the audio
+        is a Web Audio oscillator, and <a href="https://mathjs.org" target="_blank" rel="noopener">math.js</a>
+        does the parsing. That same setup also reads parametric pairs <code>x(t), y(t)</code>,
+        which is where the spiral and the butterfly up top come from.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Made by <span>CYA</span> · MIT licensed</p>
+    <nav>
+      <a href="https://github.com/1CyanidE1" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://t.me/sl_ivan" target="_blank" rel="noopener">Telegram</a>
+    </nav>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
